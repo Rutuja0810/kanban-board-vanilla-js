@@ -6,14 +6,14 @@ import {
 } from "./view.js";
 import { renderBoard } from "./task.js";
 
-const ACTIVE_SELECT_CLASS =
-  "ring-2 ring-indigo-500 border-indigo-400 bg-indigo-50/40";
-const INPUT_BASE =
-  "border-slate-200 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500";
+const ACTIVE_SELECT_CLASSES = [
+  "ring-2",
+  "ring-indigo-500",
+  "border-indigo-400",
+  "bg-indigo-50/40",
+];
 
-function toggleClassGroup(element, classNames, force) {
-  const classes = classNames.split(/\s+/).filter(Boolean);
-
+function toggleClassGroup(element, classes, force) {
   for (const className of classes) {
     element.classList.toggle(className, force);
   }
@@ -42,10 +42,22 @@ function syncToolbarControls() {
   resetBtn.classList.toggle("ring-indigo-300", active);
   searchClearBtn.classList.toggle("hidden", !state.search.trim());
 
-  toggleClassGroup(priorityFilter, ACTIVE_SELECT_CLASS, state.priority !== "all");
-  toggleClassGroup(dueDateFilter, ACTIVE_SELECT_CLASS, state.dueFilter !== "all");
-  toggleClassGroup(sortOption, ACTIVE_SELECT_CLASS, activeSort);
-  toggleClassGroup(searchInput, ACTIVE_SELECT_CLASS, Boolean(state.search.trim()));
+  toggleClassGroup(
+    priorityFilter,
+    ACTIVE_SELECT_CLASSES,
+    state.priority !== "all"
+  );
+  toggleClassGroup(
+    dueDateFilter,
+    ACTIVE_SELECT_CLASSES,
+    state.dueFilter !== "all"
+  );
+  toggleClassGroup(sortOption, ACTIVE_SELECT_CLASSES, activeSort);
+  toggleClassGroup(
+    searchInput,
+    ACTIVE_SELECT_CLASSES,
+    Boolean(state.search.trim())
+  );
 }
 
 export function applyResetFilters() {
@@ -62,14 +74,6 @@ export function setupToolbar() {
   const sortOption = document.getElementById("sortOption");
   const resetFiltersBtn = document.getElementById("resetFiltersBtn");
   const globalResetBtn = document.getElementById("globalResetFiltersBtn");
-
-  const inputClasses = INPUT_BASE.split(/\s+/);
-
-  for (const select of [priorityFilter, dueDateFilter, sortOption]) {
-    select.classList.add(...inputClasses);
-  }
-  
-  searchInput.classList.add(...inputClasses);
 
   const rerender = () => {
     syncToolbarControls();
