@@ -23,6 +23,7 @@ let labelNameInput;
 let labelColorInput;
 let addLabelBtn;
 let labelsDraftList;
+let modalBackdrop;
 let draftLabels = [];
 let previousFocus = null;
 let keydownHandler = null;
@@ -45,15 +46,11 @@ export function setupTaskModal() {
   labelColorInput = document.getElementById("labelColorInput");
   addLabelBtn = document.getElementById("addLabelBtn");
   labelsDraftList = document.getElementById("labelsDraftList");
+  modalBackdrop = document.getElementById("modalBackdrop");
 
   closeBtn.addEventListener("click", closeModal);
   cancelBtn.addEventListener("click", closeModal);
-
-  modal.addEventListener("mousedown", (event) => {
-    if (!modalPanel.contains(event.target)) {
-      closeModal();
-    }
-  });
+  modalBackdrop.addEventListener("click", closeModal);
 
   clearDueDateBtn.addEventListener("click", () => {
     dueDateInput.value = "";
@@ -199,7 +196,7 @@ function openTaskModal({ mode, task, onSave, triggerElement }) {
   renderDraftLabels();
 
   modal.classList.remove("hidden");
-  modal.classList.add("flex", "items-center", "justify-center");
+  modal.style.display = "flex";
   document.body.classList.add("overflow-hidden");
 
   keydownHandler = handleModalKeydown;
@@ -229,7 +226,7 @@ function openTaskModal({ mode, task, onSave, triggerElement }) {
 
 function closeModal() {
   modal.classList.add("hidden");
-  modal.classList.remove("flex", "items-center", "justify-center");
+  modal.style.display = "";
   document.body.classList.remove("overflow-hidden");
   saveBtn.onclick = null;
   clearTitleError();
