@@ -5,6 +5,7 @@ import {
   getLabelBadgeClass,
 } from "./labels.js";
 import { notify } from "./notifications.js";
+import { openDialog, closeDialog, registerDialogClose } from "./dialog.js";
 
 let modal;
 let modalPanel;
@@ -25,8 +26,15 @@ let addLabelBtn;
 let labelsDraftList;
 let modalBackdrop;
 let draftLabels = [];
-let previousFocus = null;
-let keydownHandler = null;
+
+let deleteModal;
+let deletePanel;
+let deleteBackdrop;
+let deleteCloseBtn;
+let deleteCancelBtn;
+let deleteConfirmBtn;
+let deleteTaskTitleEl;
+let pendingDeleteCallback = null;
 
 export function setupTaskModal() {
   modal = document.getElementById("taskModal");
@@ -48,9 +56,9 @@ export function setupTaskModal() {
   labelsDraftList = document.getElementById("labelsDraftList");
   modalBackdrop = document.getElementById("modalBackdrop");
 
-  closeBtn.addEventListener("click", closeModal);
-  cancelBtn.addEventListener("click", closeModal);
-  modalBackdrop.addEventListener("click", closeModal);
+  closeBtn.addEventListener("click", closeTaskModal);
+  cancelBtn.addEventListener("click", closeTaskModal);
+  modalBackdrop.addEventListener("click", closeTaskModal);
 
   clearDueDateBtn.addEventListener("click", () => {
     dueDateInput.value = "";
@@ -79,6 +87,29 @@ export function setupTaskModal() {
     labelNameInput.value = "";
     renderDraftLabels();
   });
+
+  setupDeleteConfirmModal();
+}
+
+function setupDeleteConfirmModal() {
+  deleteModal = document.getElementById("deleteConfirmModal");
+  deletePanel = document.getElementById("deleteConfirmPanel");
+  deleteBackdrop = document.getElementById("deleteConfirmBackdrop");
+  deleteCloseBtn = document.getElementById("deleteConfirmCloseBtn");
+  deleteCancelBtn = document.getElementById("deleteConfirmCancelBtn");
+  deleteConfirmBtn = document.getElementById("deleteConfirmBtn");
+  deleteTaskTitleEl = document.getElementById("deleteConfirmTaskTitle");
+
+  deleteCloseBtn.addEventListener("click", closeDeleteConfirmModal);
+  deleteCancelBtn.addEventListener("click", closeDeleteConfirmModal);
+  deleteBackdrop.addEventListener("click", closeDeleteConfirmModal);
+
+  deleteConfirmBtn.addEventListener("click", () => {
+    if (!pendingDeleteCallback) return;
+    const callback = pendingDeleteCallback;
+    closeDeleteConfirmModal();
+    callback();
+  });
 }
 
 export function openAddModal({ onSave, triggerElement }) {
@@ -89,37 +120,24 @@ export function openEditModal({ task, onSave, triggerElement }) {
   openTaskModal({ mode: "edit", task, onSave, triggerElement });
 }
 
-function getFocusableElements() {
-  return Array.from(
-    modalPanel.querySelectorAll(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    )
-  );
+export function openDeleteConfirmModal({ task, onConfirm, triggerElement }) {
+  if (!task) return;
+
+  deleteTaskTitleEl.textContent = task.title;
+  pendingDeleteCallback = onConfirm;
+
+  registerDialogClose(closeDeleteConfirmModal);
+  openDialog({
+    modalRoot: deleteModal,
+    panel: deletePanel,
+    triggerElement,
+    initialFocus: deleteCancelBtn,
+  });
 }
 
-function handleModalKeydown(event) {
-  if (event.key === "Escape") {
-    event.preventDefault();
-    closeModal();
-    return;
-  }
-
-  if (event.key !== "Tab") return;
-
-  const focusables = getFocusableElements();
-  if (focusables.length === 0) return;
-
-  const first = focusables[0];
-  const last = focusables[focusables.length - 1];
-  const active = document.activeElement;
-
-  if (event.shiftKey && active === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && active === last) {
-    event.preventDefault();
-    first.focus();
-  }
+function closeDeleteConfirmModal() {
+  pendingDeleteCallback = null;
+  closeDialog(deleteModal);
 }
 
 function showTitleError(message) {
@@ -171,8 +189,6 @@ function renderDraftLabels() {
 }
 
 function openTaskModal({ mode, task, onSave, triggerElement }) {
-  previousFocus = triggerElement instanceof HTMLElement ? triggerElement : document.activeElement;
-
   modalTitle.textContent = mode === "edit" ? "Edit Task" : "Add New Task";
   saveBtn.textContent = mode === "edit" ? "Save Changes" : "Save Task";
 
@@ -195,13 +211,13 @@ function openTaskModal({ mode, task, onSave, triggerElement }) {
   clearTitleError();
   renderDraftLabels();
 
-  modal.classList.remove("hidden");
-  modal.style.display = "flex";
-  document.body.classList.add("overflow-hidden");
-
-  keydownHandler = handleModalKeydown;
-  document.addEventListener("keydown", keydownHandler);
-  requestAnimationFrame(() => titleInput.focus());
+  registerDialogClose(closeTaskModal);
+  openDialog({
+    modalRoot: modal,
+    panel: modalPanel,
+    triggerElement,
+    initialFocus: titleInput,
+  });
 
   saveBtn.onclick = () => {
     const title = titleInput.value.trim();
@@ -219,25 +235,13 @@ function openTaskModal({ mode, task, onSave, triggerElement }) {
     }
 
     clearTitleError();
-    closeModal();
+    closeTaskModal();
     onSave({ title, description, color, priority, dueDate, labels });
   };
 }
 
-function closeModal() {
-  modal.classList.add("hidden");
-  modal.style.display = "";
-  document.body.classList.remove("overflow-hidden");
+function closeTaskModal() {
+  closeDialog(modal);
   saveBtn.onclick = null;
   clearTitleError();
-
-  if (keydownHandler) {
-    document.removeEventListener("keydown", keydownHandler);
-    keydownHandler = null;
-  }
-
-  if (previousFocus instanceof HTMLElement) {
-    previousFocus.focus();
-  }
-  previousFocus = null;
 }

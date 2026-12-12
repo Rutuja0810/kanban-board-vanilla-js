@@ -1,7 +1,8 @@
-import { openAddModal, openEditModal } from "./modal.js";
+import { openAddModal, openEditModal, openDeleteConfirmModal } from "./modal.js";
 import {
   createTask,
   updateTask,
+  updateTaskStatus,
   deleteTask,
   getTaskById,
   getTaskCountByStatus,
@@ -13,6 +14,32 @@ import { getLabelBadgeClass } from "./labels.js";
 import { notify } from "./notifications.js";
 
 const STATUSES = ["todo", "inprogress", "done"];
+
+const STATUS_ACTIONS = {
+  todo: {
+    label: "Start Task",
+    icon: "▶",
+    target: "inprogress",
+    message: "Task moved to In Progress.",
+  },
+  inprogress: {
+    label: "Mark Complete",
+    icon: "✓",
+    target: "done",
+    message: "Task marked complete.",
+  },
+  done: {
+    label: "Reopen Task",
+    icon: "↩",
+    target: "todo",
+    message: "Task reopened in To Do.",
+  },
+};
+
+function bindNoDrag(button) {
+  button.draggable = false;
+  button.addEventListener("mousedown", (event) => event.stopPropagation());
+}
 
 function updateColumnCounts() {
   for (const status of STATUSES) {
@@ -202,14 +229,34 @@ export function createTaskCardElement(task) {
     body.appendChild(labelsWrap);
   }
 
+  const footer = document.createElement("div");
+  footer.className = "mt-3 space-y-2 border-t border-slate-200/80 pt-2";
+
+  const statusAction = STATUS_ACTIONS[task.status];
+  if (statusAction) {
+    const statusBtn = document.createElement("button");
+    statusBtn.type = "button";
+    statusBtn.dataset.action = "advance-status";
+    statusBtn.className =
+      "flex min-h-9 w-full items-center justify-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1.5 text-xs font-semibold text-indigo-800 transition hover:bg-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500";
+    const iconSpan = document.createElement("span");
+    iconSpan.setAttribute("aria-hidden", "true");
+    iconSpan.textContent = statusAction.icon;
+
+    const labelSpan = document.createElement("span");
+    labelSpan.textContent = statusAction.label;
+
+    statusBtn.append(iconSpan, labelSpan);
+    bindNoDrag(statusBtn);
+    footer.appendChild(statusBtn);
+  }
+
   const actions = document.createElement("div");
-  actions.className =
-    "mt-3 flex gap-2 border-t border-slate-200/80 pt-2";
+  actions.className = "flex gap-2";
 
   const editBtn = document.createElement("button");
   editBtn.type = "button";
   editBtn.dataset.action = "edit-task";
-  editBtn.draggable = false;
   editBtn.className =
     "min-h-8 flex-1 rounded-md border border-slate-200 bg-white/80 px-2 py-1.5 text-xs font-medium text-indigo-700 transition hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500";
   editBtn.textContent = "Edit";
@@ -217,18 +264,16 @@ export function createTaskCardElement(task) {
   const deleteBtn = document.createElement("button");
   deleteBtn.type = "button";
   deleteBtn.dataset.action = "delete-task";
-  deleteBtn.draggable = false;
   deleteBtn.className =
     "min-h-8 flex-1 rounded-md border border-slate-200 bg-white/80 px-2 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500";
   deleteBtn.textContent = "Delete";
 
-  for (const button of [editBtn, deleteBtn]) {
-    button.addEventListener("mousedown", (event) => event.stopPropagation());
-  }
-
+  bindNoDrag(editBtn);
+  bindNoDrag(deleteBtn);
   actions.append(editBtn, deleteBtn);
+  footer.appendChild(actions);
 
-  card.append(topRow, dragHint, body, actions);
+  card.append(topRow, dragHint, body, footer);
   return card;
 }
 
@@ -256,6 +301,21 @@ export function setupTaskActions() {
   const board = document.getElementById("board");
 
   board.addEventListener("click", (event) => {
+    const statusButton = event.target.closest('[data-action="advance-status"]');
+    if (statusButton) {
+      const card = statusButton.closest(".task-card");
+      const task = getTaskById(card?.dataset.taskId);
+      if (!task) return;
+
+      const action = STATUS_ACTIONS[task.status];
+      if (!action) return;
+
+      updateTaskStatus(task.id, action.target);
+      renderBoard();
+      notify("success", action.message);
+      return;
+    }
+
     const editButton = event.target.closest('[data-action="edit-task"]');
     if (editButton) {
       const card = editButton.closest(".task-card");
@@ -283,12 +343,15 @@ export function setupTaskActions() {
       const task = getTaskById(taskId);
       if (!task) return;
 
-      const confirmed = window.confirm(`Delete "${task.title}"?`);
-      if (!confirmed) return;
-
-      deleteTask(taskId);
-      renderBoard();
-      notify("success", "Task deleted successfully.");
+      openDeleteConfirmModal({
+        task,
+        triggerElement: deleteButton,
+        onConfirm: () => {
+          deleteTask(taskId);
+          renderBoard();
+          notify("success", "Task deleted successfully.");
+        },
+      });
     }
   });
 }

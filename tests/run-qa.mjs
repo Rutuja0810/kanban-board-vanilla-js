@@ -16,6 +16,13 @@ import {
   createLabel,
 } from "../js/modules/labels.js";
 import { normalizePriority, priorityRank } from "../js/modules/priorities.js";
+import {
+  initState,
+  createTask,
+  updateTaskStatus,
+  deleteTask,
+  getTaskById,
+} from "../js/modules/state.js";
 function doesTaskMatchSearch(task, rawQuery) {
   const normalizedQuery = rawQuery.trim().toLowerCase();
   if (!normalizedQuery) return true;
@@ -183,6 +190,35 @@ memory.set(
 assert(loadTasks()[0]?.dueDate === null, "invalid due date stored as null");
 
 assert(saveTasks(loadedLegacy) === true, "saveTasks succeeds with mock storage");
+
+// --- task status workflow (state) ---
+memory.clear();
+initState();
+
+const workflowTask = createTask({
+  title: "Workflow task",
+  description: "",
+  color: "bg-yellow-100",
+  status: "todo",
+  priority: "medium",
+  dueDate: null,
+  labels: [],
+});
+
+assert(
+  updateTaskStatus(workflowTask.id, "inprogress")?.status === "inprogress",
+  "status: todo to inprogress"
+);
+assert(
+  updateTaskStatus(workflowTask.id, "done")?.status === "done",
+  "status: inprogress to done"
+);
+assert(
+  updateTaskStatus(workflowTask.id, "todo")?.status === "todo",
+  "status: done reopens to todo"
+);
+assert(deleteTask(workflowTask.id) === true, "deleteTask returns true");
+assert(getTaskById(workflowTask.id) === null, "deleted task is removed from state");
 
 console.log(`\nQA summary: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
